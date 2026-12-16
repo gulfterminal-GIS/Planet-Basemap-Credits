@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>محاكاة تايلز Planet</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  #map { background: #0c1218; }
+  .bar {
+    position: fixed;
+    z-index: 1000;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 24px);
+    padding: 6px;
+    background: rgba(10, 14, 20, 0.9);
+    color: #e8eef6;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    font: 13px/1.2 "Segoe UI", Tahoma, sans-serif;
+    direction: rtl;
+  }
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 76px;
+    padding: 4px 10px 5px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .metric span { color: #93a1b3; font-size: 11px; }
+  .metric b {
+    font-size: 20px;
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    text-align: right;
+  }
+  .metric.req b { color: #6ee7b7; }
+  .metric.cost b { color: #ffc14d; }
+  select, button {
+    font: inherit;
+    color: #e8eef6;
+    background: #1b2633;
+    border: 1px solid #3a4b60;
+    border-radius: 10px;
+    height: 42px;
+  }
+  select { padding: 0 8px; max-width: 210px; }
+  button { padding: 0 12px; cursor: pointer; }
+  button:hover { background: #243447; }
+  @media (max-width: 720px) {
+    .bar { flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+  }
+</style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="bar">
+    <div class="metric req"><span>طلبات التايلز</span><b id="requests">0</b></div>
+    <div class="metric cost"><span>كريدت</span><b id="credits">0.00</b></div>
+    <div class="metric"><span>زووم</span><b id="zoomLevel">6</b></div>
+    <select id="product" aria-label="سعر تايل بلانت"></select>
+    <button type="button" id="reset" title="تصفير العداد. التايلز الظاهرة مش هتتحسب غير لما الخريطة تطلبها تاني">تصفير</button>
+  </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(function () {
+  var PRODUCTS = [
+    { id: "visual", rate: 0.1, label: "Visual · 0.10" },
+    { id: "sr4", rate: 0.4, label: "SR 4-Band · 0.40" },
+    { id: "sr8", rate: 0.8, label: "SR 8-Band · 0.80" },
+    { id: "superres", rate: 0.1, label: "SuperRes · 0.10" }
+  ];
+
+  var requests = 0;
+  var productSelect = document.getElementById("product");
+
+  PRODUCTS.forEach(function (product) {
+    var option = document.createElement("option");
+    option.value = product.id;
+    option.textContent = product.label;
+    productSelect.appendChild(option);
+  });
+
+  try {
+    var saved = localStorage.getItem("planet-basemap-sim-product");
+    if (PRODUCTS.some(function (product) { return product.id === saved; })) productSelect.value = saved;
+  } catch (err) {}
+
+  if (!window.L) return;
+
+  var map = L.map("map", {
+    minZoom: 2,
+    maxZoom: 18,
+    zoomSnap: 1,
+    zoomDelta: 1,
+    worldCopyJump: false,
+    maxBounds: [[-85, -180], [85, 180]],
+    maxBoundsViscosity: 1
+  }).setView([26.7, 30.2], 6);
+
+  L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    {
+      attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+      tileSize: 256,
+      maxZoom: 18,
+      noWrap: true,
+      detectRetina: false
+    }
+  ).on("tileloadstart", function () {
+    requests += 1;
+    render();
+  }).addTo(map);
+
+  map.on("zoomend", render);
+  productSelect.addEventListener("change", function () {
+    try { localStorage.setItem("planet-basemap-sim-product", productSelect.value); } catch (err) {}
+    render();
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    requests = 0;
+    render();
+  });
+
+  render();
+
+  function currentRate() {
+    var id = productSelect.value;
+    for (var i = 0; i < PRODUCTS.length; i++) {
+      if (PRODUCTS[i].id === id) return PRODUCTS[i].rate;
+    }
+    return PRODUCTS[0].rate;
+  }
+
+  function render() {
+    var credits = requests * currentRate();
+    var creditsText = (Math.round((credits + Number.EPSILON) * 100) / 100).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+    document.getElementById("requests").textContent = requests.toLocaleString("en-US");
+    document.getElementById("credits").textContent = creditsText;
+    document.getElementById("zoomLevel").textContent = String(map.getZoom());
+  }
+})();
+</script>
+</body>
+</html>
