@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>محاكاة تايلز Planet</title>
+<title>Planet tile cost</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <style>
   html, body, #map { height: 100%; margin: 0; }
@@ -11,89 +11,143 @@
   .bar {
     position: fixed;
     z-index: 1000;
-    top: 12px;
-    right: 12px;
+    top: 14px;
+    left: 14px;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 8px;
+    width: 340px;
+    max-width: calc(100% - 28px);
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    color: #1c2430;
+    border: 1px solid #e4e8f0;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(24, 39, 75, 0.14);
+    font: 14px/1.3 "Segoe UI", Tahoma, sans-serif;
+    direction: ltr;
+    color-scheme: light;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 6px;
-    max-width: calc(100% - 24px);
-    padding: 6px;
-    background: rgba(10, 14, 20, 0.9);
-    color: #e8eef6;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-    font: 13px/1.2 "Segoe UI", Tahoma, sans-serif;
-    direction: rtl;
   }
   .metric {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 2px;
-    min-width: 76px;
-    padding: 4px 10px 5px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
+    padding: 8px 6px 9px;
+    border-radius: 12px;
+    background: #f4f7fb;
   }
-  .metric span { color: #93a1b3; font-size: 11px; }
+  .metric span { color: #66758a; font-size: 12px; }
   .metric b {
-    font-size: 20px;
-    font-weight: 720;
+    font-size: 22px;
+    font-weight: 730;
     font-variant-numeric: tabular-nums;
     direction: ltr;
-    text-align: right;
+    text-align: center;
+    color: #1c2430;
   }
-  .metric.req b { color: #6ee7b7; }
-  .metric.cost b { color: #ffc14d; }
-  select, button {
+  .metric.req b { color: #0c8f62; }
+  .metric.cost b { color: #c47a00; }
+  .metric.total {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: #fff6e6;
+  }
+  .metric.total span { font-size: 14px; color: #8a5a00; }
+  .metric.total b { font-size: 26px; color: #9a6200; }
+  button, input {
     font: inherit;
-    color: #e8eef6;
-    background: #1b2633;
-    border: 1px solid #3a4b60;
+    color: #1c2430;
+    background: #fff;
+    border: 1px solid #d7dee8;
     border-radius: 10px;
-    height: 42px;
+    height: 38px;
   }
-  select { padding: 0 8px; max-width: 210px; }
-  button { padding: 0 12px; cursor: pointer; }
-  button:hover { background: #243447; }
+  button {
+    padding: 0 12px;
+    cursor: pointer;
+    background: #f4f7fb;
+  }
+  button:hover { background: #e8eef6; }
+  .price {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 4px 4px 10px;
+    background: #f4f7fb;
+    border-radius: 12px;
+  }
+  .price span { color: #66758a; font-size: 13px; white-space: nowrap; }
+  .price input {
+    width: 128px;
+    padding: 0 10px;
+    direction: ltr;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  .price input::-webkit-outer-spin-button,
+  .price input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .price input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  .rate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: #f4f7fb;
+    border-radius: 12px;
+  }
+  .rate span { color: #66758a; font-size: 13px; }
+  .rate b {
+    direction: ltr;
+    font-size: 14px;
+    font-weight: 700;
+    color: #1c2430;
+  }
   @media (max-width: 720px) {
-    .bar { flex-wrap: wrap; justify-content: center; border-radius: 16px; }
+    .bar { width: auto; right: 12px; }
+    .metric b { font-size: 18px; }
+    .metric.total b { font-size: 22px; }
   }
 </style>
 </head>
 <body>
   <div id="map"></div>
   <div class="bar">
-    <div class="metric req"><span>طلبات التايلز</span><b id="requests">0</b></div>
-    <div class="metric cost"><span>كريدت</span><b id="credits">0.00</b></div>
-    <div class="metric"><span>زووم</span><b id="zoomLevel">6</b></div>
-    <select id="product" aria-label="سعر تايل بلانت"></select>
-    <button type="button" id="reset" title="تصفير العداد. التايلز الظاهرة مش هتتحسب غير لما الخريطة تطلبها تاني">تصفير</button>
+    <div class="metrics">
+      <div class="metric req"><span>Tile requests</span><b id="requests">0</b></div>
+      <div class="metric cost"><span>Credits</span><b id="credits">0.00</b></div>
+      <div class="metric"><span>Zoom</span><b id="zoomLevel">6</b></div>
+    </div>
+    <div class="metric total"><span>Cost</span><b id="total">—</b></div>
+    <div class="rate"><span>Per tile</span><b>Visual · 0.10</b></div>
+    <label class="price">
+      <span>Credit price</span>
+      <input id="creditPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00" />
+    </label>
+    <button type="button" id="reset" title="Reset the counter. Tiles already on screen are counted again only when the map requests them.">Reset</button>
   </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (function () {
-  var PRODUCTS = [
-    { id: "visual", rate: 0.1, label: "Visual · 0.10" },
-    { id: "sr4", rate: 0.4, label: "SR 4-Band · 0.40" },
-    { id: "sr8", rate: 0.8, label: "SR 8-Band · 0.80" },
-    { id: "superres", rate: 0.1, label: "SuperRes · 0.10" }
-  ];
-
+  var TILE_RATE = 0.1;
   var requests = 0;
-  var productSelect = document.getElementById("product");
-
-  PRODUCTS.forEach(function (product) {
-    var option = document.createElement("option");
-    option.value = product.id;
-    option.textContent = product.label;
-    productSelect.appendChild(option);
-  });
+  var priceInput = document.getElementById("creditPrice");
 
   try {
-    var saved = localStorage.getItem("planet-basemap-sim-product");
-    if (PRODUCTS.some(function (product) { return product.id === saved; })) productSelect.value = saved;
+    var savedPrice = localStorage.getItem("planet-basemap-credit-price");
+    if (savedPrice) priceInput.value = savedPrice;
   } catch (err) {}
 
   if (!window.L) return;
@@ -103,10 +157,13 @@
     maxZoom: 18,
     zoomSnap: 1,
     zoomDelta: 1,
+    zoomControl: false,
     worldCopyJump: false,
     maxBounds: [[-85, -180], [85, 180]],
     maxBoundsViscosity: 1
   }).setView([26.7, 30.2], 6);
+
+  L.control.zoom({ position: "topright" }).addTo(map);
 
   L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -123,8 +180,8 @@
   }).addTo(map);
 
   map.on("zoomend", render);
-  productSelect.addEventListener("change", function () {
-    try { localStorage.setItem("planet-basemap-sim-product", productSelect.value); } catch (err) {}
+  priceInput.addEventListener("input", function () {
+    try { localStorage.setItem("planet-basemap-credit-price", priceInput.value); } catch (err) {}
     render();
   });
   document.getElementById("reset").addEventListener("click", function () {
@@ -134,23 +191,24 @@
 
   render();
 
-  function currentRate() {
-    var id = productSelect.value;
-    for (var i = 0; i < PRODUCTS.length; i++) {
-      if (PRODUCTS[i].id === id) return PRODUCTS[i].rate;
-    }
-    return PRODUCTS[0].rate;
-  }
-
   function render() {
-    var credits = requests * currentRate();
+    var credits = requests * TILE_RATE;
     var creditsText = (Math.round((credits + Number.EPSILON) * 100) / 100).toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });
+    var price = parseFloat(priceInput.value);
+    var totalText = "—";
+    if (priceInput.value !== "" && isFinite(price) && price >= 0) {
+      totalText = (Math.round((credits * price + Number.EPSILON) * 100) / 100).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
     document.getElementById("requests").textContent = requests.toLocaleString("en-US");
     document.getElementById("credits").textContent = creditsText;
     document.getElementById("zoomLevel").textContent = String(map.getZoom());
+    document.getElementById("total").textContent = totalText;
   }
 })();
 </script>
